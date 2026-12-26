@@ -683,13 +683,14 @@ $("#ppos").innerHTML = pfList(["pos_comunhao"], "cantos");
   }
   const resumo = m => [m.docs.length && "partitura", Object.keys(m.vozes).length && "vídeo e áudio por voz"].filter(Boolean).join(" · ");
   const corpo = m => (m.docs.length ? `<div class="part">Partitura e cifra</div>${m.docs.map(doc).join("")}` : "") +
-    `<div class="vz-voz">${ensaio(m)}</div><div class="vz-tocador" hidden></div>` + (m.outros.length ? `<div class="part">Outros arquivos</div>${m.outros.map(doc).join("")}` : "") +
+    `<div class="vz-voz">${ensaio(m)}</div>` + (m.outros.length ? `<div class="part">Outros arquivos</div>${m.outros.map(doc).join("")}` : "") +
     `<div class="vz-pe"><button class="copy" type="button" data-copy="${COPIES.push(`${m.titulo} — partitura e vozes\n${DATA.site}/#partituras/${m.slug}`) - 1}">📋 Copiar link</button><a href="${pasta(m.id)}" target="_blank" rel="noopener">Abrir a pasta no Drive</a><button class="rep-link" type="button" data-report="${esc("Partituras: " + m.titulo)}">⚑ reportar erro nesta música</button></div>`;
   const cheias = V.musicas.filter(m => m.docs.length || m.outros.length || Object.keys(m.vozes).length), breve = V.musicas.filter(m => !cheias.includes(m));
   $("#vzpasta").href = pasta(V.pasta);
   $("#vzlist").innerHTML = cheias.map(m => `<details class="pf" id="vz-${m.slug}" data-busca="${esc(norm(m.titulo))}"><summary>${esc(m.titulo)} <small>${resumo(m)}</small></summary><div class="vz-in">${corpo(m)}</div></details>`).join("") +
     (breve.length ? `<div id="vzbreve"><h2>Em breve</h2><p class="meta">As pastas já existem no Drive; os arquivos ainda vão ser colocados.</p><div class="vz-breve">${breve.map(m => `<a href="${pasta(m.id)}" target="_blank" rel="noopener" data-busca="${esc(norm(m.titulo))}">${esc(m.titulo)}</a>`).join("")}</div></div>` : "");
-  const fecha = d => { const t = d.querySelector(".vz-tocador"); t.hidden = true; t.innerHTML = ""; };
+  // o tocador é criado a cada toque e removido ao fechar: trocar a voz redesenha a lista e pode levar o tocador junto
+  const fecha = d => d.querySelectorAll(".vz-tocador").forEach(t => t.remove());
   const todas = () => document.querySelectorAll("#vzlist details");
   $("#vzlist").addEventListener("click", e => {
     const vz = e.target.closest("[data-voz]");
@@ -697,9 +698,9 @@ $("#ppos").innerHTML = pfList(["pos_comunhao"], "cantos");
       cheias.forEach(m => { const d = document.getElementById("vz-" + m.slug); d.querySelector(".vz-voz").innerHTML = ensaio(m); fecha(d); });
       const b = [...dono.querySelectorAll("[data-voz]")].find(x => x.dataset.voz === voz); if (b) b.focus({preventScroll: true}); return; }
     const tc = e.target.closest("[data-toca]");
-    if (tc) { todas().forEach(fecha); const t = tc.closest("details").querySelector(".vz-tocador");
-      t.classList.toggle("som", !!tc.dataset.som); t.innerHTML = `<iframe src="https://drive.google.com/file/d/${tc.dataset.toca}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(tc.getAttribute("aria-label"))}"></iframe>`;
-      tc.closest(".vz-l").after(t); t.hidden = false; t.scrollIntoView({block: "nearest", behavior: "smooth"}); }
+    if (tc) { todas().forEach(fecha); const t = document.createElement("div");
+      t.className = "vz-tocador" + (tc.dataset.som ? " som" : ""); t.innerHTML = `<iframe src="https://drive.google.com/file/d/${tc.dataset.toca}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(tc.getAttribute("aria-label"))}"></iframe>`;
+      tc.closest(".vz-l").after(t); t.scrollIntoView({block: "nearest", behavior: "smooth"}); }
   });
   $("#vzlist").addEventListener("toggle", e => { if (e.target.matches("details") && !e.target.open) fecha(e.target); }, true);
   $("#vzq").addEventListener("input", e => { const q = norm(e.target.value.trim()); let n = 0, nb = 0;
