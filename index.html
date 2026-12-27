@@ -263,8 +263,11 @@ main section{scroll-margin-top:140px}
 .vz-b .btn.primary:hover{background:var(--acc-d)}
 .vz-b .btn:not(.primary):hover{background:var(--ink)}
 .vz-in .chips{margin:0 0 6px}
-.vz-tocador{margin:10px auto;max-width:720px}
-.vz-tocador iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
+/* os vídeos são em pé (1080x1920): o tocador abre em 9:16 e cabe inteiro abaixo do cabeçalho */
+.vz-tocador{--topo:66px;margin:10px auto;scroll-margin-top:var(--topo);width:min(100%,calc((100vh - var(--topo) - 12px) * 9 / 16));width:min(100%,calc((100dvh - var(--topo) - 12px) * 9 / 16))}
+.vz-tocador.som{width:100%;max-width:720px}
+@media (max-width:760px){.vz-tocador{--topo:106px}}
+.vz-tocador iframe{display:block;width:100%;aspect-ratio:9/16;border:0;border-radius:12px;background:#000}
 .vz-tocador.som iframe{aspect-ratio:auto;height:200px}
 .vz-pe{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:13px}
 .vz-pe .copy{margin:0}
@@ -700,7 +703,7 @@ $("#ppos").innerHTML = pfList(["pos_comunhao"], "cantos");
     const tc = e.target.closest("[data-toca]");
     if (tc) { todas().forEach(fecha); const t = document.createElement("div");
       t.className = "vz-tocador" + (tc.dataset.som ? " som" : ""); t.innerHTML = `<iframe src="https://drive.google.com/file/d/${tc.dataset.toca}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(tc.getAttribute("aria-label"))}"></iframe>`;
-      tc.closest(".vz-l").after(t); t.scrollIntoView({block: "nearest", behavior: "smooth"}); }
+      tc.closest(".vz-l").after(t); t.scrollIntoView({block: tc.dataset.som ? "nearest" : "start", behavior: "smooth"}); }
   });
   $("#vzlist").addEventListener("toggle", e => { if (e.target.matches("details") && !e.target.open) fecha(e.target); }, true);
   $("#vzq").addEventListener("input", e => { const q = norm(e.target.value.trim()); let n = 0, nb = 0;
