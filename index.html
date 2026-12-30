@@ -278,6 +278,8 @@ main section{scroll-margin-top:140px}
 .mx-cab .copy svg{width:15px;height:15px}
 .mx-ver{margin-left:auto}
 .mx-part{margin:0 0 12px}
+.mx{scroll-margin-top:62px}
+@media (max-width:760px){.mx{scroll-margin-top:102px}}
 .mx-part canvas{display:block;width:100%;border-radius:12px;background:#1c1a17}
 @media (max-width:480px){.mx-ver{margin-left:0}}
 .mx-topo{display:flex;align-items:center;gap:12px}
@@ -791,7 +793,7 @@ $("#ppos").innerHTML = pfList(["pos_comunhao"], "cantos");
     });
     c.globalAlpha = 1;
   }
-  let ptAtiva = null, trava = null;
+  let ptAtiva = null, trava = null, ptNao = false;  // ptNao: a pessoa fechou a partitura; o play não abre de novo até ela pedir
   function ptGira(){
     const p = ptAtiva; if (!p) return; requestAnimationFrame(ptGira);
     if (p.d) ptDesenha(p);
@@ -800,13 +802,13 @@ $("#ppos").innerHTML = pfList(["pos_comunhao"], "cantos");
     if (!toca && trava && trava.release) trava.release();
   }
   async function ptAbre(el, m, b){
-    const caixa = el.querySelector(".mx-part"), aberta = b.getAttribute("aria-pressed") === "true"; b.setAttribute("aria-pressed", !aberta); b.textContent = aberta ? "Ver partitura" : "Fechar partitura"; caixa.hidden = aberta;
+    const caixa = el.querySelector(".mx-part"), aberta = b.getAttribute("aria-pressed") === "true"; b.setAttribute("aria-pressed", !aberta); b.textContent = aberta ? "Ver partitura" : "Ocultar partitura"; caixa.hidden = aberta;
     if (aberta) { if (ptAtiva && ptAtiva.el === el) ptAtiva = null; if (trava && trava.release) trava.release(); return; }
     document.querySelectorAll(".mx-ver[aria-pressed=true]").forEach(o => { if (o !== b) { o.setAttribute("aria-pressed", false); o.textContent = "Ver partitura"; o.closest(".mx").querySelector(".mx-part").hidden = true; } });
     const estava = ptAtiva, p = ptAtiva = {el, cv: caixa.querySelector("canvas"), voz: caixa.querySelector("[data-linha][aria-pressed=true]").dataset.linha, d: el._partitura}; if (!estava) requestAnimationFrame(ptGira);
     if (p.d) return; const av = caixa.querySelector(".mx-aviso"); av.textContent = "Carregando a partitura…";
     try { const r = await fetch(`vozes/${m.slug}/partitura.json?v=${m.mix.part}`); if (!r.ok) throw 0; p.d = el._partitura = ptPrepara(await r.json()); av.textContent = ""; }
-    catch (e) { av.textContent = "Não foi possível carregar a partitura agora. Feche e abra de novo para tentar outra vez."; }
+    catch (e) { av.textContent = "Não foi possível carregar a partitura agora. Oculte e abra de novo para tentar outra vez."; }
   }
   let ctx = null, MX = null;  // só uma música carregada por vez, para não pesar no celular
   const mxSom = () => {
@@ -891,12 +893,14 @@ $("#ppos").innerHTML = pfList(["pos_comunhao"], "cantos");
     const cx = e.target.closest(".mx"); if (!cx) return;
     const mudo = e.target.closest("[data-mudo],[data-metro]");
     if (mudo) { const l = mudo.closest(".mx-v"), off = l.classList.toggle("off"), metro = "metro" in mudo.dataset; mudo.setAttribute("aria-pressed", metro ? !off : off); if (metro) { mudo.textContent = off ? "Ligar" : "Ligado"; mudo.setAttribute("aria-label", off ? "Ligar o metrônomo" : "Desligar o metrônomo"); } mxVolume(l); return; }
-    const vp = e.target.closest(".mx-ver"); if (vp) { ptAbre(cx, cheias.find(x => x.slug === cx.dataset.mx), vp); return; }
+    const vp = e.target.closest(".mx-ver"); if (vp) { ptNao = vp.getAttribute("aria-pressed") === "true"; ptAbre(cx, cheias.find(x => x.slug === cx.dataset.mx), vp); return; }
     const ln = e.target.closest("[data-linha]"); if (ln) { ln.parentNode.querySelectorAll("[data-linha]").forEach(b => b.setAttribute("aria-pressed", b === ln)); if (ptAtiva && ptAtiva.el === cx) ptAtiva.voz = ln.dataset.linha; return; }
     const vs = e.target.closest("[data-versao]");
     if (vs) { const x = mxDe(cx), estava = x.el.querySelector(".mx-play").getAttribute("aria-label") === "Pausar"; if (x.versao === vs.dataset.versao) return;
       mxPausa(x); x.versao = vs.dataset.versao; cx.querySelectorAll("[data-versao]").forEach(b => b.setAttribute("aria-pressed", b === vs)); if (estava) mxToca(x); return; }
-    if (e.target.closest(".mx-play")) { const x = mxDe(cx); x.el.querySelector(".mx-play").getAttribute("aria-label") === "Pausar" ? mxPausa(x) : mxToca(x); }
+    if (e.target.closest(".mx-play")) { const x = mxDe(cx); if (x.el.querySelector(".mx-play").getAttribute("aria-label") === "Pausar") { mxPausa(x); return; }
+      mxToca(x); const b = cx.querySelector(".mx-ver[aria-pressed=false]");  // o play já abre a partitura e a deixa à vista
+      if (b && !ptNao) { ptAbre(cx, x.m, b); cx.scrollIntoView({block: "start", behavior: "smooth"}); } }
   });
   addEventListener("hashchange", () => { if (!/^#partituras/.test(location.hash)) mxPausa(MX); });
   const corpo = m => mixer(m) + (m.docs.length ? `<div class="part">Partitura e cifra</div>${m.docs.map(doc).join("")}` : "") +
