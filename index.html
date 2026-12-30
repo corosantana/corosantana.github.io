@@ -300,6 +300,24 @@ main section{scroll-margin-top:140px}
 .mx-v.off>span,.mx-v.off output{opacity:.45}
 .mx-v.off input{opacity:.35}
 @media (max-width:480px){.mx{padding:12px 10px}.mx-v{grid-template-columns:minmax(0,1fr) auto 74px;gap:0 10px}.mx-v input{grid-column:1/-1;grid-row:2}}
+/* gravar a própria voz */
+.mx-rg{margin:10px 0;padding:10px 0 0;border-top:1px solid var(--rule)}
+.rg-topo{display:flex;align-items:center;gap:12px}
+.mx-rg .copy{margin:0;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px}
+.mx-rg .copy svg{width:16px;height:16px}
+.mx-rg .copy.on{background:#c62828;border-color:#c62828;color:#fff}
+.rg-nivel{flex:1;max-width:220px;height:8px;border-radius:9px;background:var(--rule);overflow:hidden}
+.rg-nivel i{display:block;height:100%;width:0;background:#1f8a4c;transition:width .08s linear}
+.rg-st,.rg-dica{margin:8px 0;font-size:13px;color:var(--muted)}
+.rg-st:empty{display:none}
+.mx-aj{display:grid;grid-template-columns:128px minmax(0,1fr) 132px;gap:10px;align-items:center;padding:6px 0 0;border-top:1px solid var(--rule);font-size:14px}
+.mx-aj output{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rg-bts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rg-bts .btn{flex:0 0 auto;background:none;cursor:pointer}
+.rg-bts .btn.primary{background:var(--acc)}
+.rg-bts .btn:not(.primary):hover{background:var(--ink)}
+.rg-bts .btn:disabled{opacity:.5;cursor:default}
+@media (max-width:480px){.mx-aj{grid-template-columns:minmax(0,1fr) auto;gap:0 10px}.mx-aj input{grid-column:1/-1;grid-row:2}}
 .vz-pe{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:13px}
 .vz-pe .copy{margin:0}
 .vz-breve{display:flex;flex-wrap:wrap;gap:8px}
@@ -730,7 +748,7 @@ $("#ppos").innerHTML = pfList(["pos_comunhao"], "cantos");
     return `<div class="mx-cab"><div class="part">Vozes juntas: ajuste o volume de cada uma</div>${bEnvia(m)}</div><div class="mx" data-mx="${m.slug}">
       <div class="chips" role="group" aria-label="Versão"><button class="chip" type="button" data-versao="c" aria-pressed="true">Voz cantada</button><button class="chip" type="button" data-versao="i" aria-pressed="false">Só instrumento</button>${m.mix.part ? `<button class="chip mx-ver" type="button" aria-pressed="false">Ver partitura</button>` : ""}</div>${m.mix.part ? `<div class="mx-part" hidden><div class="chips" role="group" aria-label="Linha da partitura"><button class="chip" type="button" data-linha="" aria-pressed="true">Todas as vozes</button>${m.mix.vozes.filter(v => v !== "Acompanhamento").map(v => `<button class="chip" type="button" data-linha="${esc(v)}" aria-pressed="false">${esc(v)}</button>`).join("")}</div><canvas role="img" aria-label="Partitura de ${esc(m.titulo)} acompanhando a música"></canvas><p class="mx-aviso" role="status"></p></div>` : ""}
       <div class="mx-topo"><button class="mx-play" type="button" aria-label="Tocar todas as vozes">${ICO.play}</button><div class="mx-tempo"><input type="range" class="mx-pos" min="0" max="${m.mix.dur}" step="0.1" value="0" aria-label="Posição na música"><small><span>0:00</span><span>${mmss(m.mix.dur)}</span></small></div></div>
-      <p class="mx-aviso" role="status"></p>` +
+      <p class="mx-aviso" role="status"></p>` + rgBloco() +
       m.mix.vozes.map(v => mxLinha(v, v, 100, false, `<button type="button" data-mudo aria-pressed="false" aria-label="Deixar mudo: ${esc(v)}">Mudo</button>`)).join("") +
       mxLinha("metro", "Metrônomo", 100, true, `<button type="button" data-metro aria-pressed="false" aria-label="Ligar o metrônomo">Ligar</button>`) + `</div>`;
   }
@@ -801,6 +819,9 @@ $("#ppos").innerHTML = pfList(["pos_comunhao"], "cantos");
     if (toca && !trava && navigator.wakeLock && !document.hidden) { trava = "pedindo"; navigator.wakeLock.request("screen").then(w => { trava = w; w.addEventListener("release", () => { trava = null; }); }, () => { trava = "negada"; }); }
     if (!toca && trava && trava.release) trava.release();
   }
+  function ptJunto(x){  // o play já abre a partitura e a deixa à vista
+    const b = x.el.querySelector(".mx-ver[aria-pressed=false]"); if (b && !ptNao) { ptAbre(x.el, x.m, b); x.el.scrollIntoView({block: "start", behavior: "smooth"}); }
+  }
   async function ptAbre(el, m, b){
     const caixa = el.querySelector(".mx-part"), aberta = b.getAttribute("aria-pressed") === "true"; b.setAttribute("aria-pressed", !aberta); b.textContent = aberta ? "Ver partitura" : "Ocultar partitura"; caixa.hidden = aberta;
     if (aberta) { if (ptAtiva && ptAtiva.el === el) ptAtiva = null; if (trava && trava.release) trava.release(); return; }
@@ -810,6 +831,145 @@ $("#ppos").innerHTML = pfList(["pos_comunhao"], "cantos");
     try { const r = await fetch(`vozes/${m.slug}/partitura.json?v=${m.mix.part}`); if (!r.ok) throw 0; p.d = el._partitura = ptPrepara(await r.json()); av.textContent = ""; }
     catch (e) { av.textContent = "Não foi possível carregar a partitura agora. Oculte e abra de novo para tentar outra vez."; }
   }
+  // ---- gravar a própria voz por cima das vozes: tudo fica no aparelho da pessoa, nada é enviado ----
+  ICO.mic = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>`;
+  const RG_DICA = "Use fone de ouvido, de preferência com fio, para o microfone não gravar a música junto. A gravação fica só no seu aparelho.";
+  const rgBloco = () => `<div class="mx-rg"><div class="rg-topo"><button class="copy" type="button" data-grava>${ICO.mic}<span>Gravar minha voz</span></button><span class="rg-nivel" hidden aria-hidden="true"><i></i></span></div><p class="rg-st" role="status">${RG_DICA}</p><div class="rg-fim" hidden></div></div>`;
+  const RG_WORKLET = `registerProcessor("grava",class extends AudioWorkletProcessor{
+    constructor(){super();this.b=new Int16Array(2048);this.n=0;this.t=0;this.p=0}
+    process(e){const x=e[0][0];if(!this.n)this.t=currentTime;for(let i=0;i<128;i++){const v=x?Math.max(-1,Math.min(1,x[i])):0;if(v>this.p)this.p=v;else if(-v>this.p)this.p=-v;this.b[this.n++]=v*32767}
+      if(this.n>=2048){this.port.postMessage([this.t,this.p,this.b],[this.b.buffer]);this.b=new Int16Array(2048);this.n=0;this.p=0}return true}})`;
+  const rgSessao = t => { if (navigator.audioSession) try { navigator.audioSession.type = t; } catch (e) {} };
+  const rgDiz = (el, t) => { el.querySelector(".rg-st").textContent = t; };
+  function rgBotao(el, gravando){
+    const b = el.querySelector("[data-grava]"); b.classList.toggle("on", gravando); b.querySelector("span").textContent = gravando ? "Parar a gravação" : el._rec ? "Gravar de novo" : "Gravar minha voz";
+    el.querySelector(".rg-nivel").hidden = !gravando;
+  }
+  function rgSolta(g){  // desliga o microfone (some o aviso de "microfone em uso" do celular)
+    clearInterval(g.rel); if (g.stream) g.stream.getTracks().forEach(t => t.stop()); if (g.mc) g.mc.close().catch(() => {}); rgSessao("playback");
+  }
+  async function rgInicia(x){
+    const el = x.el;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.AudioWorkletNode) { rgDiz(el, "Este navegador não deixa gravar. Abra o site no Chrome ou no Safari atualizado."); return; }
+    mxPausa(x); mxSom(); rgSessao("play-and-record"); ctx.resume();
+    const g = x.gravando = {partes: [], a: -1e9, b: -1e9, pico: 0}; rgBotao(el, true); rgDiz(el, "Pedindo o microfone… Toque em Permitir.");
+    const falha = t => { if (x.gravando === g) x.gravando = null; rgSolta(g); mxPausa(x); rgBotao(el, false); rgDiz(el, t); };
+    try { g.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}}); }
+    catch (e) { falha(e.name === "NotAllowedError" ? "O microfone está bloqueado. Libere o microfone para este site nas permissões do navegador e tente de novo." : e.name === "NotFoundError" ? "Nenhum microfone encontrado neste aparelho." : "Não foi possível usar o microfone. Feche outros aplicativos que estejam usando e tente de novo."); return; }
+    if (x.gravando !== g) { rgSolta(g); return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext, mc = g.mc = new AC(), u = URL.createObjectURL(new Blob([RG_WORKLET], {type: "text/javascript"}));
+      try { await mc.audioWorklet.addModule(u); } finally { URL.revokeObjectURL(u); }
+      if (x.gravando !== g) { rgSolta(g); return; }
+      await mc.resume(); const no = g.no = new AudioWorkletNode(mc, "grava", {numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: "explicit"}), mudo = mc.createGain(); mudo.gain.value = 0;
+      g.fonte = mc.createMediaStreamSource(g.stream); g.fonte.connect(no); no.connect(mudo); mudo.connect(mc.destination);
+      const trilha = g.stream.getAudioTracks()[0]; trilha.onended = () => { if (x.gravando === g) mxPausa(x); };
+      const barra = el.querySelector(".rg-nivel i");
+      no.port.onmessage = e => { const [t, p, b] = e.data; if (!g.toca) return; if (!g.partes.length) g.t = t; g.partes.push(b); g.pico = Math.max(g.pico, p); if (x.gravando === g) barra.style.width = Math.min(100, Math.sqrt(p) * 110) + "%"; };
+      // os dois relógios (o do som e o do microfone) são comparados o tempo todo para a voz cair no lugar certo
+      g.rel = setInterval(() => { const n = performance.now() / 1000; g.a = Math.max(g.a, ctx.currentTime - n); g.b = Math.max(g.b, mc.currentTime - n);
+        if (x.tocando && g.toca) { g.lat = (ctx.outputLatency || ctx.baseLatency || 0) + (trilha.getSettings().latency || .01); rgDiz(el, "Gravando… " + mmss(mxPos(x) - g.p) + ". Cante! Para terminar, toque em Parar."); } }, 40);
+    } catch (e) { falha("Não foi possível começar a gravação neste navegador."); return; }
+    rgDiz(el, "Preparando…"); ptJunto(x); ctx.resume(); await mxToca(x);
+    if (x.gravando !== g) return;
+    if (!x.tocando) { falha("Não foi possível carregar as vozes agora. Confira a internet e tente de novo."); return; }
+    g.p = x.pos; g.base = x.pos - x.t0; g.toca = true;
+  }
+  function rgPara(x){  // chamado por mxPausa: parar a música termina a gravação
+    const g = x.gravando, el = x.el; x.gravando = null; rgBotao(el, false);
+    if (!g.toca) { rgSolta(g); rgDiz(el, el._rec ? "" : RG_DICA); return; }
+    const q = mxPos(x); rgDiz(el, "Finalizando…");
+    setTimeout(() => {  // espera o fim da última nota chegar do microfone
+      const sr = g.mc.sampleRate; rgSolta(g); const n = g.partes.reduce((s, b) => s + b.length, 0);
+      if (q - g.p < 1 || !n) { rgDiz(el, "A gravação ficou curta demais. Tente de novo."); return; }
+      const pcm = new Int16Array(n); let i = 0; for (const b of g.partes) { pcm.set(b, i); i += b.length; }
+      const h = new Uint32Array(257); for (let k = 0; k < n; k++) h[Math.abs(pcm[k]) >> 7]++;  // nível da voz, sem contar estalos soltos
+      let s = 0, nv = 256; while (nv > 1 && (s += h[nv]) < n * .0005) nv--;
+      el._rec = {pcm, sr, ini: g.t + g.a - g.b + g.base - (g.lat || 0), p: g.p, q, ganho: Math.min(12, .6 / (nv / 256)), salvo: false};
+      rgMostra(el, g.pico < .01 ? "O microfone quase não captou som. Confira se ele não está tapado ou se outro microfone está escolhido." : "Pronto! Toque em Ouvir. Antes de sair da página, baixe a gravação.");
+      if (MX === x && !x.tocando) { x.pos = g.p; mxMostra(x); }
+    }, 400);
+  }
+  const rgPode = (() => { try { return !!navigator.canShare && navigator.canShare({files: [new File(["a"], "a.m4a", {type: "audio/mp4"})]}); } catch (e) { return false; } })();
+  function rgMostra(el, texto){
+    const f = el.querySelector(".rg-fim"), r = el._rec; f.hidden = !r; rgBotao(el, false); rgDiz(el, texto); if (!r) { f.innerHTML = ""; return; }
+    const aj = store.get("voz-ajuste") || 0;
+    f.innerHTML = mxLinha("eu", "Minha voz", 100, false, `<button type="button" data-mudo aria-pressed="false" aria-label="Deixar mudo: minha voz">Mudo</button>`) +
+      `<div class="mx-aj"><span>Acertar o tempo</span><input type="range" min="-400" max="400" step="10" value="${aj}" aria-label="Adiantar ou atrasar a minha voz"><output>${rgMs(aj)}</output></div>
+      <p class="rg-dica">Se a sua voz ficou atrasada em relação à música, puxe para a esquerda; se ficou adiantada, para a direita.</p>
+      <div class="chips" role="group" aria-label="O que baixar"><button class="chip" type="button" data-rgt="mix" aria-pressed="true">Voz com a música</button><button class="chip" type="button" data-rgt="so" aria-pressed="false">Só a minha voz</button></div>
+      <div class="rg-bts"><button class="btn primary" type="button" data-rgouve>Ouvir</button><button class="btn" type="button" data-rgbaixa>Baixar</button>${rgPode ? `<button class="btn" type="button" data-rgenvia>Compartilhar</button>` : ""}<button class="rep-link" type="button" data-rgapaga>Apagar gravação</button></div>`;
+  }
+  const rgMs = v => (v > 0 ? "+" : v < 0 ? "−" : "") + (Math.abs(v) / 1000).toFixed(2).replace(".", ",") + " s";
+  const rgAj = el => +(el.querySelector(".mx-aj input") || {value: 0}).value / 1000;
+  function rgBuf(c, r){ const b = c.createBuffer(1, r.pcm.length, r.sr), d = b.getChannelData(0), k = r.ganho / 32768; for (let i = 0; i < d.length; i++) d[i] = r.pcm[i] * k; return b; }
+  function rgLiga(c, buf, saida, quando, pos, ini){  // toca a voz gravada no lugar certo da música
+    const s = c.createBufferSource(), off = pos - ini; s.buffer = buf; s.connect(saida); if (off < buf.duration) off >= 0 ? s.start(quando, off) : s.start(quando - off, 0); else s.start(quando, buf.duration); return s; }
+  // ---- arquivo: M4A (AAC) feito no próprio navegador; onde não der, WAV ----
+  function rgM4a(qs, asc, sr){
+    const u32 = n => [n >>> 24, n >>> 16 & 255, n >>> 8 & 255, n & 255], u16 = n => [n >> 8 & 255, n & 255], tx = s => [...s].map(c => c.charCodeAt(0)), z = n => new Array(n).fill(0);
+    const cx = (t, ...p) => { const d = p.flat(); return [...u32(d.length + 8), ...tx(t), ...d]; }, n = qs.length, dur = n * 1024, mat = [...u32(65536), ...z(12), ...u32(65536), ...z(12), ...u32(0x40000000)];
+    const d = (t, c) => [t, c.length, ...c], es = d(3, [0, 1, 0, ...d(4, [0x40, 0x15, 0, 0, 0, ...u32(128000), ...u32(128000), ...d(5, [...asc])]), ...d(6, [2])]);
+    const ftyp = cx("ftyp", tx("M4A "), u32(0), tx("M4A mp42isom"));
+    const moov = pos => cx("moov", cx("mvhd", z(12), u32(sr), u32(dur), u32(65536), [1, 0], z(10), mat, z(24), u32(2)),
+      cx("trak", cx("tkhd", [0, 0, 0, 7], z(8), u32(1), z(4), u32(dur), z(12), [1, 0, 0, 0], mat, z(8)),
+        cx("mdia", cx("mdhd", z(12), u32(sr), u32(dur), [0x55, 0xc4, 0, 0]), cx("hdlr", z(8), tx("soun"), z(12), [0]),
+          cx("minf", cx("smhd", z(8)), cx("dinf", cx("dref", z(4), u32(1), cx("url ", [0, 0, 0, 1]))),
+            cx("stbl", cx("stsd", z(4), u32(1), cx("mp4a", z(6), u16(1), z(8), u16(1), u16(16), z(4), u32(sr * 65536), cx("esds", z(4), es))),
+              cx("stts", z(4), u32(1), u32(n), u32(1024)), cx("stsc", z(4), u32(1), u32(1), u32(n), u32(1)), cx("stsz", z(8), u32(n), qs.flatMap(q => u32(q.length))), cx("stco", z(4), u32(1), u32(pos)))))));
+    const tam = qs.reduce((s, q) => s + q.length, 0), pos = ftyp.length + moov(0).length + 8;
+    return new Blob([new Uint8Array(ftyp), new Uint8Array(moov(pos)), new Uint8Array([...u32(tam + 8), ...tx("mdat")]), ...qs], {type: "audio/mp4"});
+  }
+  async function rgAac(f, sr){
+    if (!window.AudioEncoder) return null;
+    const cfg = {codec: "mp4a.40.2", sampleRate: sr, numberOfChannels: 1, bitrate: 128000};
+    try {
+      if (!(await AudioEncoder.isConfigSupported(cfg)).supported) return null;
+      const qs = []; let asc = new Uint8Array([0x11, 0x88]), erro = null;  // AAC-LC, 48 kHz, mono
+      const enc = new AudioEncoder({output: (q, m) => { const b = new Uint8Array(q.byteLength); q.copyTo(b); qs.push(b); const s = m && m.decoderConfig && m.decoderConfig.description; if (s) asc = s.buffer ? new Uint8Array(s.buffer, s.byteOffset, s.byteLength).slice() : new Uint8Array(s).slice(); }, error: e => { erro = e; }});
+      enc.configure(cfg);
+      for (let i = 0; i < f.length && !erro; i += sr) { const d = f.slice(i, i + sr), a = new AudioData({format: "f32-planar", sampleRate: sr, numberOfFrames: d.length, numberOfChannels: 1, timestamp: Math.round(i / sr * 1e6), data: d}); enc.encode(a); a.close();
+        while (enc.encodeQueueSize > 8 && !erro) await new Promise(r => setTimeout(r, 5)); }
+      await enc.flush(); enc.close(); return erro || !qs.length || asc.length > 60 ? null : rgM4a(qs, asc, sr);
+    } catch (e) { return null; }
+  }
+  function rgWav(f, sr){
+    const b = new DataView(new ArrayBuffer(44 + f.length * 2)), t = (p, s) => [...s].forEach((c, i) => b.setUint8(p + i, c.charCodeAt(0)));
+    t(0, "RIFF"); b.setUint32(4, 36 + f.length * 2, true); t(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, sr, true); b.setUint32(28, sr * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); t(36, "data"); b.setUint32(40, f.length * 2, true);
+    for (let i = 0; i < f.length; i++) b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, f[i])) * 32767, true);
+    return new Blob([b], {type: "audio/wav"});
+  }
+  const mxBus = c => { const b = c.createDynamicsCompressor(); b.threshold.value = -4; b.knee.value = 4; b.ratio.value = 12; b.attack.value = .003; b.release.value = .15; b.connect(c.destination); return b; };
+  async function rgArquivo(x){  // junta a voz com a música (com os volumes que estão na tela) e devolve o arquivo pronto
+    const el = x.el, r = el._rec, so = el.querySelector("[data-rgt=so]").getAttribute("aria-pressed") === "true", eu = el.querySelector("[data-pista=eu]");
+    const ls = [...el.querySelectorAll(".mx-v")].filter(l => l !== eu && l.dataset.pista !== "metro"), ch = [so, rgAj(el), eu.querySelector("input").value, so || [x.versao, mxNivel(eu), ...ls.map(mxNivel)].join()].join("|");
+    if (r.arq && r.ch === ch) return r.arq;
+    if (!so) await mxCarrega(x);
+    mxAv(x).textContent = ""; const sr = 48000, OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, c = new OC(1, Math.ceil((r.q - r.p) * sr), sr), bus = mxBus(c), liga = (v) => { const g = c.createGain(); g.gain.value = v; g.connect(bus); return g; };
+    const vol = eu.querySelector("input").value / 100; rgLiga(c, rgBuf(c, r), liga(so ? Math.max(.1, vol * vol) : mxNivel(eu)), 0, r.p, r.ini + rgAj(el));
+    if (!so) for (const l of ls) { const b = x.buf[l.dataset.pista], n = mxNivel(l); if (!b || !n) continue; const s = c.createBufferSource(); s.buffer = b; s.connect(liga(n)); s.start(0, r.p); }
+    const f = (await c.startRendering()).getChannelData(0), m4 = await rgAac(f, sr), blob = m4 || rgWav(f, sr);
+    r.ch = ch; return r.arq = new File([blob], `${x.m.titulo} - ${so ? "minha voz" : "com a minha voz"}.${m4 ? "m4a" : "wav"}`.replace(/[\\/:*?"<>|]/g, ""), {type: blob.type});
+  }
+  async function rgClique(e, cx){
+    const alvo = s => e.target.closest(s), r = cx._rec;
+    if (alvo("[data-grava]")) { const x = mxDe(cx);
+      if (x.gravando) { mxPausa(x); return; }
+      if (r && !r.salvo && !confirm("Gravar de novo apaga a gravação anterior, que ainda não foi baixada. Continuar?")) return;
+      rgInicia(x); return; }
+    const t = alvo("[data-rgt]"); if (t) { cx.querySelectorAll("[data-rgt]").forEach(b => b.setAttribute("aria-pressed", b === t)); return; }
+    if (alvo("[data-rgouve]")) { const x = mxDe(cx); mxPausa(x); x.pos = r.p; mxMostra(x); ptJunto(x); mxToca(x); return; }
+    if (alvo("[data-rgapaga]")) { if (!r.salvo && !confirm("Apagar a gravação?")) return; const x = mxDe(cx); mxPausa(x); cx._rec = null; x.eu = null; rgMostra(cx, RG_DICA); return; }
+    const b = alvo("[data-rgbaixa]") || alvo("[data-rgenvia]"); if (!b || b.disabled) return;
+    const x = mxDe(cx), bts = cx.querySelectorAll("[data-rgbaixa],[data-rgenvia]"); mxPausa(x); mxSom(); bts.forEach(q => { q.disabled = true; }); rgDiz(cx, "Preparando o arquivo…");
+    try { const f = await rgArquivo(x);
+      if ("rgbaixa" in b.dataset) { const a = document.createElement("a"), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); r.salvo = true; rgDiz(cx, `Arquivo baixado: ${f.name}`); }
+      else try { await navigator.share({files: [f], title: x.m.titulo}); r.salvo = true; rgDiz(cx, "Gravação compartilhada."); }
+        catch (err) { rgDiz(cx, err.name === "AbortError" ? "" : err.name === "NotAllowedError" ? "O arquivo está pronto. Toque em Compartilhar mais uma vez para enviar." : "Este aparelho não deixou compartilhar. Use Baixar e envie o arquivo."); }
+    } catch (err) { rgDiz(cx, "Não foi possível preparar o arquivo agora. Tente de novo."); }
+    bts.forEach(q => { q.disabled = false; });
+  }
+  addEventListener("beforeunload", e => { if (MX && MX.gravando || [...document.querySelectorAll("#vzlist .mx")].some(m => m._rec && !m._rec.salvo)) { e.preventDefault(); e.returnValue = ""; } });
   let ctx = null, MX = null;  // só uma música carregada por vez, para não pesar no celular
   const mxSom = () => {
     if (ctx) return ctx;
@@ -826,18 +986,18 @@ $("#ppos").innerHTML = pfList(["pos_comunhao"], "cantos");
     if (x.tocando && p >= x.dur - .05) { mxPausa(x); x.pos = 0; mxMostra(x); }
   }
   function mxPausa(x){
-    if (!x) return; x.pedido++;
+    if (!x) return; if (x.gravando) rgPara(x); x.pedido++;
     if (x.tocando) { x.pos = mxPos(x); x.tocando = false; clearInterval(x.rel); x.nos.forEach(n => { try { n.stop(); } catch (e) {} n.disconnect(); }); x.nos = []; x.bus.disconnect(); }
     const b = x.el.querySelector(".mx-play"); b.innerHTML = ICO.play; b.setAttribute("aria-label", "Tocar todas as vozes"); mxAv(x).textContent = "";
   }
   const mxAv = x => x.el.querySelector(":scope > .mx-aviso");
-  function mxClique(x, t, forte){
+  function mxClique(x, t, forte, saida){
     const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "square"; o.frequency.value = forte ? 1600 : 1050;
-    g.gain.setValueAtTime(forte ? .5 : .32, t); g.gain.exponentialRampToValueAtTime(.001, t + .05); o.connect(g); g.connect(x.metro); o.start(t); o.stop(t + .06);
+    g.gain.setValueAtTime(forte ? .5 : .32, t); g.gain.exponentialRampToValueAtTime(.001, t + .05); o.connect(g); g.connect(saida || x.metro); o.start(t); o.stop(t + .06);
   }
   function mxAgenda(x){  // marca as batidas um pouco antes da hora, no mesmo relógio das vozes
     const agora = mxPos(x);
-    while (x.ib < x.batidas.length && x.batidas[x.ib][0] < agora + 1.5) { const [t, f] = x.batidas[x.ib++], q = x.t0 + t - x.pos; if (q >= ctx.currentTime) mxClique(x, q, f); }
+    while (x.ib < x.batidas.length && x.batidas[x.ib][0] < agora + 1.5) { const [t, f] = x.batidas[x.ib++], q = x.t0 + t - x.pos; if (q >= ctx.currentTime) mxClique(x, q, f, x.gravando && !x.metro.gain.value && t < x.som - .05 ? x.bus : null); }
   }
   async function mxCarrega(x){
     if (x.pronta === x.versao) return;
@@ -864,33 +1024,38 @@ $("#ppos").innerHTML = pfList(["pos_comunhao"], "cantos");
     if (x.pedido !== pedido || MX !== x) return;
     aviso.textContent = "";
     const metro = x.el.querySelector("[data-pista=metro]");
-    if (x.pos < .05) x.pos = Math.max(0, metro.classList.contains("off") ? x.som - .3 : Math.min(x.som, x.batidas[0][0]) - .3);  // sem metrônomo, pula o silêncio da contagem
-    x.bus = ctx.createDynamicsCompressor(); x.bus.threshold.value = -4; x.bus.knee.value = 4; x.bus.ratio.value = 12; x.bus.attack.value = .003; x.bus.release.value = .15; x.bus.connect(ctx.destination);
+    if (x.pos < .05) x.pos = Math.max(0, metro.classList.contains("off") && !x.gravando ? x.som - .3 : Math.min(x.som, x.batidas[0][0]) - .3);  // sem metrônomo, pula o silêncio da contagem
+    x.bus = mxBus(ctx);
     x.ganho = {}; x.t0 = ctx.currentTime + .12;
     for (const [nome, buf] of Object.entries(x.buf)) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf;
       g.gain.value = mxNivel(x.el.querySelector(`[data-pista="${nome}"]`)); s.connect(g); g.connect(x.bus); s.start(x.t0, x.pos); x.nos.push(s); x.ganho[nome] = g; }
+    const r = x.el._rec; if (r && !x.gravando) { if (!x.eu || x.eu.r !== r) x.eu = {r, buf: rgBuf(ctx, r)}; const g = x.ganho.eu = ctx.createGain(); g.gain.value = mxNivel(x.el.querySelector("[data-pista=eu]")); g.connect(x.bus); x.nos.push(rgLiga(ctx, x.eu.buf, g, x.t0, x.pos, r.ini + rgAj(x.el))); }
     x.metro = ctx.createGain(); x.metro.gain.value = mxNivel(metro); x.metro.connect(x.bus); x.ganho.metro = x.metro;
     x.ib = x.batidas.findIndex(q => q[0] >= x.pos - .001); if (x.ib < 0) x.ib = x.batidas.length;
     x.tocando = true; mxAgenda(x); x.rel = setInterval(() => { mxAgenda(x); mxMostra(x); }, 200);
   }
   function mxDe(el){  // troca de música: para a anterior e libera a memória dela
     const slug = el.dataset.mx; if (MX && MX.m.slug === slug) return MX;
-    if (MX) { mxPausa(MX); MX.buf = {}; MX.pronta = null; MX.pos = 0; mxMostra(MX); }
+    if (MX) { mxPausa(MX); MX.buf = {}; MX.eu = null; MX.pronta = null; MX.pos = 0; mxMostra(MX); }
     const m = cheias.find(x => x.slug === slug);
     return MX = {m, el, versao: el.querySelector("[data-versao][aria-pressed=true]").dataset.versao, pos: 0, dur: m.mix.dur, tocando: false, nos: [], pedido: 0, buf: {}, pronta: null, batidas: null};
   }
   function mxVolume(l){
     l.querySelector("output").textContent = l.querySelector("input").value + "%";
-    const x = MX, dono = l.closest(".mx"); if (x && x.el === dono && x.tocando) x.ganho[l.dataset.pista].gain.setTargetAtTime(mxNivel(l), ctx.currentTime, .02);
+    const x = MX, dono = l.closest(".mx"); if (x && x.el === dono && x.tocando && x.ganho[l.dataset.pista]) x.ganho[l.dataset.pista].gain.setTargetAtTime(mxNivel(l), ctx.currentTime, .02);
   }
   $("#vzlist").addEventListener("input", e => {
     const l = e.target.closest(".mx-v"); if (l) { mxVolume(l); return; }
+    const aj = e.target.closest(".mx-aj"); if (aj) { aj.querySelector("output").textContent = rgMs(+e.target.value); return; }
     if (e.target.matches(".mx-pos")) { const x = mxDe(e.target.closest(".mx")); x.arrasta = true; x.el.querySelector(".mx-tempo span").textContent = mmss(+e.target.value); }
   });
-  $("#vzlist").addEventListener("change", e => { if (!e.target.matches(".mx-pos")) return;
+  $("#vzlist").addEventListener("change", e => {
+    if (e.target.closest(".mx-aj")) { store.set("voz-ajuste", +e.target.value); const x = MX; if (x && x.tocando && x.el.contains(e.target)) { mxPausa(x); mxToca(x); } return; }
+    if (!e.target.matches(".mx-pos")) return;
     const x = mxDe(e.target.closest(".mx")), p = +e.target.value, tocava = x.tocando; x.arrasta = false; if (tocava) mxPausa(x); x.pos = Math.min(p, x.dur - .2); mxMostra(x); if (tocava) mxToca(x); });
   $("#vzlist").addEventListener("click", e => {
     const cx = e.target.closest(".mx"); if (!cx) return;
+    if (e.target.closest("[data-grava],[data-rgt],.rg-bts")) { rgClique(e, cx); return; }
     const mudo = e.target.closest("[data-mudo],[data-metro]");
     if (mudo) { const l = mudo.closest(".mx-v"), off = l.classList.toggle("off"), metro = "metro" in mudo.dataset; mudo.setAttribute("aria-pressed", metro ? !off : off); if (metro) { mudo.textContent = off ? "Ligar" : "Ligado"; mudo.setAttribute("aria-label", off ? "Ligar o metrônomo" : "Desligar o metrônomo"); } mxVolume(l); return; }
     const vp = e.target.closest(".mx-ver"); if (vp) { ptNao = vp.getAttribute("aria-pressed") === "true"; ptAbre(cx, cheias.find(x => x.slug === cx.dataset.mx), vp); return; }
@@ -899,8 +1064,7 @@ $("#ppos").innerHTML = pfList(["pos_comunhao"], "cantos");
     if (vs) { const x = mxDe(cx), estava = x.el.querySelector(".mx-play").getAttribute("aria-label") === "Pausar"; if (x.versao === vs.dataset.versao) return;
       mxPausa(x); x.versao = vs.dataset.versao; cx.querySelectorAll("[data-versao]").forEach(b => b.setAttribute("aria-pressed", b === vs)); if (estava) mxToca(x); return; }
     if (e.target.closest(".mx-play")) { const x = mxDe(cx); if (x.el.querySelector(".mx-play").getAttribute("aria-label") === "Pausar") { mxPausa(x); return; }
-      mxToca(x); const b = cx.querySelector(".mx-ver[aria-pressed=false]");  // o play já abre a partitura e a deixa à vista
-      if (b && !ptNao) { ptAbre(cx, x.m, b); cx.scrollIntoView({block: "start", behavior: "smooth"}); } }
+      mxToca(x); ptJunto(x); }
   });
   addEventListener("hashchange", () => { if (!/^#partituras/.test(location.hash)) mxPausa(MX); });
   const corpo = m => mixer(m) + (m.docs.length ? `<div class="part">Partitura e cifra</div>${m.docs.map(doc).join("")}` : "") +
